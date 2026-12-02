@@ -1,6 +1,6 @@
 # Accounts
 
-movie-api has no login of its own. The reverse proxy authenticates people and forwards the username in a header (`USER_HEADER`, `X-Forwarded-User` by default). This works with Traefik basic auth (`headerField`) or any forward-auth SSO such as Authentik (`X-authentik-username`), Authelia (`Remote-User`) or Pocket ID.
+movie-api has no login of its own. The reverse proxy authenticates people and forwards the username in a header (`USER_HEADER`, `Remote-User` by default). This is the de facto forward-auth header (Tinyauth, Authelia); set `USER_HEADER` for others such as Authentik (`X-authentik-username`).
 
 The header is trusted as is, so movie-api must only be reachable through that proxy, and the proxy must overwrite the header on every request.
 

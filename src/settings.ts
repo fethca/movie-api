@@ -20,7 +20,7 @@ const env = validateEnv({
   CONFIG_INTERVAL: num({ default: 43200000 }), //12h
   RADARR_CONFIG_REFRESH_INTERVAL: num({ default: 900000 }),
   PAGE_SIZE: num({ default: 500 }),
-  USER_HEADER: str({ default: 'X-Forwarded-User' }),
+  USER_HEADER: str({ default: 'Remote-User' }),
 })
 
 const instanceId = randomBytes(16).toString('hex')

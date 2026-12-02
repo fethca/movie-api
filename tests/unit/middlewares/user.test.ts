@@ -12,7 +12,7 @@ describe('user', () => {
   it('should take the user forwarded by the reverse proxy', () => {
     const { req, res, next } = request('jay')
     user(req, res, next)
-    expect(req.header).toHaveBeenCalledWith('X-Forwarded-User')
+    expect(req.header).toHaveBeenCalledWith('Remote-User')
     expect(req.user).toBe('jay')
     expect(next).toHaveBeenCalled()
   })
