@@ -1,6 +1,7 @@
 import { Movie } from '@fethcat/shared/mongo'
 import { Request } from 'express'
 import { getLanguages, getMovies, getVersions, updateMovie } from '../../../src/controllers/movies.js'
+import { User } from '../../../src/models/user.js'
 import { mockReqRes } from '../../mock.js'
 
 const senscritique = {
@@ -65,6 +66,15 @@ describe('getMovies', () => {
     const { req, res } = mockReqRes({ query: { unfound: 'false' } } as unknown as Request)
     await getMovies(req, res)
     expect(Movie.find).toHaveBeenCalledWith({ edition: { $ne: true } })
+  })
+
+  it('should hide movies watched within the given days', async () => {
+    vi.spyOn(User, 'find').mockReturnValue({
+      lean: vi.fn().mockResolvedValue([{ watched: { 7: new Date() } }]),
+    } as never)
+    const { req, res } = mockReqRes({ query: { hideWatchedWithin: '90' } } as unknown as Request)
+    await getMovies(req, res)
+    expect(Movie.find).toHaveBeenCalledWith({ id: { $nin: [7] }, edition: { $ne: true } })
   })
 
   const sourceQuery = { genres: 'Action', rating: '7,10', ratingOrder: 'gte,lte' }
