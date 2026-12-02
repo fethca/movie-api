@@ -19,6 +19,8 @@ import {
 } from './controllers/movies.js'
 import { getTMDB } from './controllers/radarr.js'
 import { getStatus } from './controllers/status.js'
+import { getMe, markWatched, unmarkWatched, updatePreferences } from './controllers/users.js'
+import { user } from './middlewares/user.js'
 
 export function router(): Router {
   const router = Router()
@@ -42,6 +44,11 @@ export function router(): Router {
   router.get('/languages', getLanguages)
   router.get('/list', searchMovie)
   router.get('/tmdb', getTMDB)
+
+  router.get('/me', user, getMe)
+  router.put('/me/preferences', user, updatePreferences)
+  router.put('/movies/:id/watched', user, markWatched)
+  router.delete('/movies/:id/watched', user, unmarkWatched)
 
   return router
 }

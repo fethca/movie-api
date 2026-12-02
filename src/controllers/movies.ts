@@ -5,6 +5,7 @@ import { Request, Response } from 'express'
 import Fuse from 'fuse.js'
 import { z } from 'zod'
 import { _compare, _exists, _in, _is, formatDates, formatSort } from '../helpers/mongo.js'
+import { getWatchedSince } from '../models/user.js'
 import { actorList, directorList, pollList } from '../services.js'
 import { booleanSchema, paginationSchema } from '../types.js'
 
@@ -22,6 +23,7 @@ const schemas = {
       genres: z.string().optional(),
       languages: z.string().optional(),
       genresSource: z.enum(['senscritique', 'tmdb']).optional(),
+      hideWatchedWithin: z.coerce.number().optional(),
       opsLastUpdate: z.string().optional(),
       opsLastUpdateOrder: z.enum(['gte', 'lte']).optional(),
       pageSize: z.string().optional(),
@@ -71,6 +73,7 @@ export async function getMovies(req: Request, res: Response) {
       durationOrder,
       genres,
       genresSource,
+      hideWatchedWithin,
       languages,
       opsLastUpdate,
       opsLastUpdateOrder,
@@ -93,6 +96,7 @@ export async function getMovies(req: Request, res: Response) {
     } = schemas.getMovies.parse(req.query)
 
     const formattedDates = formatDates(dateRelease, dateReleaseOrder)
+    const watched = hideWatchedWithin ? await getWatchedSince(hideWatchedWithin) : []
     const filters = {
       ..._in('senscritique.directors', directors),
       ..._in('senscritique.actors.actor', actors),
@@ -110,6 +114,7 @@ export async function getMovies(req: Request, res: Response) {
       ..._exists('providers.0', providers),
       ..._is('released', released),
       ..._is('opsDatas.unfound', unfound),
+      ...(watched.length && { id: { $nin: watched } }),
       edition: { $ne: true },
     }
 

@@ -9,6 +9,7 @@ declare global {
   namespace Express {
     interface Request {
       logger: ILogger<string>
+      user?: string
     }
   }
 }
