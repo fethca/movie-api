@@ -5,6 +5,7 @@ import { User } from '../models/user.js'
 const schemas = {
   updatePreferences: z.object({ preferences: z.record(z.string(), z.unknown()) }),
   movieId: z.object({ id: z.coerce.number() }),
+  markWatched: z.object({ date: z.coerce.date().optional() }),
 }
 
 export async function getMe(req: Request, res: Response) {
@@ -38,7 +39,8 @@ export async function markWatched(req: Request, res: Response) {
   const { success, failure } = req.logger.action('mark_watched')
   try {
     const { id } = schemas.movieId.parse(req.params)
-    await User.updateOne({ name: req.user }, { $set: { [`watched.${id}`]: new Date() } }, { upsert: true })
+    const { date = new Date() } = schemas.markWatched.parse(req.body ?? {})
+    await User.updateOne({ name: req.user }, { $set: { [`watched.${id}`]: date } }, { upsert: true })
     res.sendStatus(200)
     success()
   } catch (error) {

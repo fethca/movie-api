@@ -16,6 +16,6 @@ A `users` document is created on the first `GET /api/me`:
 
 - `GET /me`
 - `PUT /me/preferences` with `{ preferences }`
-- `PUT /movies/:id/watched` marks the movie as watched now
+- `PUT /movies/:id/watched` with optional `{ date }` marks the movie as watched at that date, now by default
 - `DELETE /movies/:id/watched`
 - `GET /movies?hideWatchedWithin=<days>` hides movies anyone watched within the last days, so people sorting together don't see what one of them just saw
