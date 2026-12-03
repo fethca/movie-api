@@ -16,7 +16,7 @@ function mockSensCritique(collection: IProduct[], feeds: IFeed[] = [], total = c
       return Promise.resolve({ data: { data: { user: { id: 42, collection: { total, products } } } } } as never)
     }
     const items = feeds.map(({ id, rating, dateCreation }) => ({ dateCreation, rating, product: { id } }))
-    return Promise.resolve({ data: { data: { feed: { feeds: items } } } } as never)
+    return Promise.resolve({ data: { data: { feed: [{ feeds: items }] } } } as never)
   })
 }
 
@@ -112,5 +112,13 @@ describe('syncSensCritique', () => {
       { watched: { 1: null, 2: new Date('2026-11-01'), 3: new Date('2026-12-02') }, syncedAt: new Date('2026-12-02') },
       { upsert: true },
     )
+  })
+
+  it('should keep the known movies when SensCritique returns none', async () => {
+    const account = { watched: { 1: null } }
+    vi.spyOn(SensCritiqueAccount, 'findOne').mockReturnValue({ lean: vi.fn().mockResolvedValue(account) } as never)
+    mockSensCritique([])
+    await syncSensCritique('aaduduv')
+    expect(SensCritiqueAccount.updateOne).not.toHaveBeenCalled()
   })
 })

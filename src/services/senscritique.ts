@@ -43,15 +43,17 @@ const collectionSchema = z.object({
 
 const feedSchema = z.object({
   data: z.object({
-    feed: z.object({
-      feeds: z.array(
-        z.object({
-          dateCreation: z.coerce.date(),
-          rating: z.number().nullable(),
-          product: z.object({ id: z.number() }).nullable(),
-        }),
-      ),
-    }),
+    feed: z.array(
+      z.object({
+        feeds: z.array(
+          z.object({
+            dateCreation: z.coerce.date(),
+            rating: z.number().nullable(),
+            product: z.object({ id: z.number() }).nullable(),
+          }),
+        ),
+      }),
+    ),
   }),
 })
 
@@ -77,12 +79,12 @@ async function fetchRatingDates(userId: number): Promise<Record<string, Date>> {
   const dates: Record<string, Date> = {}
   for (let offset = 0; ; offset += feedPageSize) {
     const variables = { limit: feedPageSize, offset, universes: ['movie'], userId }
-    const { feeds } = feedSchema.parse(await graphql(feedQuery, variables)).data.feed
-    for (const { dateCreation, rating, product } of feeds) {
+    const groups = feedSchema.parse(await graphql(feedQuery, variables)).data.feed
+    for (const { dateCreation, rating, product } of groups.flatMap(({ feeds }) => feeds)) {
       if (rating === null || !product) continue
       if (!dates[product.id] || dates[product.id] < dateCreation) dates[product.id] = dateCreation
     }
-    if (feeds.length < feedPageSize) return dates
+    if (groups.length < feedPageSize) return dates
   }
 }
 
@@ -95,6 +97,7 @@ export async function fetchSensCritiqueWatched(username: string): Promise<IWatch
 export async function syncSensCritique(username: string): Promise<void> {
   const account = await SensCritiqueAccount.findOne({ username }).lean<{ watched: IWatched } | null>()
   const fetched = await fetchSensCritiqueWatched(username)
+  if (account && !Object.keys(fetched).length) return
   const now = new Date()
 
   const watchedDate = (id: string, date: Date | null) => {
