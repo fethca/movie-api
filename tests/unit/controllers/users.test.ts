@@ -91,7 +91,9 @@ describe('watched', () => {
 
 describe('updateSensCritique', () => {
   beforeEach(() => {
-    vi.spyOn(SensCritiqueAccount, 'distinct').mockResolvedValue(['aaduduv'] as never)
+    vi.spyOn(SensCritiqueAccount, 'distinct').mockImplementation(
+      (_field, filter) => Promise.resolve(filter ? ['aaduduv'] : ['aaduduv', 'failed']) as never,
+    )
     vi.spyOn(User, 'distinct').mockResolvedValue(['aaduduv', 'zoe'] as never)
     vi.spyOn(User, 'updateOne').mockResolvedValue({} as never)
     vi.spyOn(SensCritiqueAccount, 'deleteMany').mockResolvedValue({} as never)
@@ -107,6 +109,21 @@ describe('updateSensCritique', () => {
     expect(res.sendStatus).toHaveBeenCalledWith(202)
     expect(syncSensCritique).toHaveBeenCalledTimes(1)
     expect(syncSensCritique).toHaveBeenCalledWith('zoe')
+  })
+
+  it('should retry importing an account whose import failed', async () => {
+    const { req, res } = request({ body: { usernames: ['aaduduv', 'failed'] } })
+    await updateSensCritique(req, res)
+    expect(checkSensCritiqueUser).not.toHaveBeenCalled()
+    expect(SensCritiqueAccount.insertMany).toHaveBeenCalledWith([])
+    expect(syncSensCritique).toHaveBeenCalledWith('failed')
+  })
+
+  it('should ignore duplicate usernames', async () => {
+    const { req, res } = request({ body: { usernames: ['zoe', 'zoe'] } })
+    await updateSensCritique(req, res)
+    expect(User.updateOne).toHaveBeenCalledWith({ name: 'jay' }, { senscritique: ['zoe'] }, { upsert: true })
+    expect(SensCritiqueAccount.insertMany).toHaveBeenCalledWith([{ username: 'zoe' }])
   })
 
   it('should drop the accounts nobody links anymore', async () => {

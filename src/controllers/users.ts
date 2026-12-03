@@ -9,7 +9,9 @@ const schemas = {
   updatePreferences: z.object({ preferences: z.record(z.string(), z.unknown()) }),
   movieId: z.object({ id: z.coerce.number() }),
   markWatched: z.object({ date: z.coerce.date().optional() }),
-  updateSensCritique: z.object({ usernames: z.array(z.string().trim().min(1)) }),
+  updateSensCritique: z.object({
+    usernames: z.array(z.string().trim().min(1)).transform((usernames) => [...new Set(usernames)]),
+  }),
 }
 
 export async function getMe(req: Request, res: Response) {
@@ -76,7 +78,10 @@ export async function updateSensCritique(req: Request, res: Response) {
     await SensCritiqueAccount.insertMany(added.map((username) => ({ username })))
     res.sendStatus(202)
     success()
-    for (const username of added) void importSensCritique(req, username)
+    const imported = await SensCritiqueAccount.distinct('username', { syncedAt: { $exists: true } })
+    for (const username of usernames.filter((username) => !imported.includes(username))) {
+      void importSensCritique(req, username)
+    }
   } catch (error) {
     res.status(500).send(failure(error).message)
   }
