@@ -24,6 +24,8 @@ const env = validateEnv({
   DEV_USER: str({ default: '' }),
 })
 
+if (env.DEV_USER && process.env.NODE_ENV === 'production') throw new Error('DEV_USER must not be set in production')
+
 const instanceId = randomBytes(16).toString('hex')
 
 export const settings = {
