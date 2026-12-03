@@ -46,7 +46,7 @@ export const settings = {
     key: env.RADARR_KEY,
     refreshConfig: env.RADARR_CONFIG_REFRESH_INTERVAL,
   },
-  senscritique: {
+  sc: {
     url: env.SC_URL,
   },
   mongo: {

@@ -31,7 +31,7 @@ A user's watched date for a movie is the one they set in the app, else the newes
 
 ## SensCritique
 
-Movie ids are SensCritique product ids, so a SensCritique collection maps directly onto watched movies. Accounts are read from the public GraphQL API (`SC_URL`) without any login, through `@fethcat/shared/senscritique`, and stored once in `senscritique_accounts`, shared by every user who links them. Unlinking an account keeps its imported list, which only counts while some user links it.
+Movie ids are SensCritique product ids, so a SensCritique collection maps directly onto watched movies. Accounts are read from the public GraphQL API (`SC_URL`) without any login, through `@fethcat/shared/sc`, and stored once in `senscritique_accounts`, shared by every user who links them. Unlinking an account keeps its imported list, which only counts while some user links it.
 
 A seen movie is dated, in order of preference, by:
 

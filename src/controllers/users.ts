@@ -1,4 +1,4 @@
-import { SensCritiqueAccount, fetchSensCritiqueUserId, syncSensCritique } from '@fethcat/shared/senscritique'
+import { SCAccount, fetchSCUserId, syncSC } from '@fethcat/shared/sc'
 import { Request, Response } from 'express'
 import { z } from 'zod'
 import { User } from '../models/user.js'
@@ -9,7 +9,7 @@ const schemas = {
   updatePreferences: z.object({ preferences: z.record(z.string(), z.unknown()) }),
   movieId: z.object({ id: z.coerce.number() }),
   markWatched: z.object({ date: z.coerce.date().optional() }),
-  updateSensCritique: z.object({
+  updateSC: z.object({
     usernames: z.array(z.string().trim().min(1)).transform((usernames) => [...new Set(usernames)]),
   }),
 }
@@ -67,30 +67,30 @@ export async function unmarkWatched(req: Request, res: Response) {
   }
 }
 
-export async function updateSensCritique(req: Request, res: Response) {
-  const { success, failure } = req.logger.action('update_senscritique')
+export async function updateSC(req: Request, res: Response) {
+  const { success, failure } = req.logger.action('update_sc')
   try {
-    const { usernames } = schemas.updateSensCritique.parse(req.body)
-    const known = await SensCritiqueAccount.distinct('username')
+    const { usernames } = schemas.updateSC.parse(req.body)
+    const known = await SCAccount.distinct('username')
     const added = usernames.filter((username) => !known.includes(username))
-    for (const username of added) await fetchSensCritiqueUserId(settings.senscritique.url, username)
+    for (const username of added) await fetchSCUserId(settings.sc.url, username)
     await User.updateOne({ name: req.user }, { senscritique: usernames }, { upsert: true })
-    await SensCritiqueAccount.insertMany(added.map((username) => ({ username })))
-    const imported = await SensCritiqueAccount.distinct('username', { syncedAt: { $exists: true } })
+    await SCAccount.insertMany(added.map((username) => ({ username })))
+    const imported = await SCAccount.distinct('username', { syncedAt: { $exists: true } })
     res.sendStatus(202)
     success()
     for (const username of usernames.filter((username) => !imported.includes(username))) {
-      void importSensCritique(req, username)
+      void importSC(req, username)
     }
   } catch (error) {
     res.status(500).send(failure(error).message)
   }
 }
 
-async function importSensCritique(req: Request, username: string) {
-  const { success, failure } = req.logger.action('import_senscritique', { username })
+async function importSC(req: Request, username: string) {
+  const { success, failure } = req.logger.action('import_sc', { username })
   try {
-    await syncSensCritique(settings.senscritique.url, username)
+    await syncSC(settings.sc.url, username)
     success()
   } catch (error) {
     failure(error)

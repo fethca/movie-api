@@ -1,4 +1,4 @@
-import { IWatched, SensCritiqueAccount } from '@fethcat/shared/senscritique'
+import { IWatched, SCAccount } from '@fethcat/shared/sc'
 import { User } from '../models/user.js'
 
 type IUserWatched = { name: string; watched: IWatched }
@@ -25,7 +25,7 @@ export async function getUsersWatched(names?: string[]): Promise<IUserWatched[]>
   const users = await User.find(filter, projection).lean<(IUserWatched & { senscritique?: string[] })[]>()
   const usernames = users.flatMap(({ senscritique = [] }) => senscritique)
   const accountFilter = { username: { $in: usernames } }
-  const accounts = await SensCritiqueAccount.find(accountFilter, { username: 1, watched: 1 }).lean<IAccount[]>()
+  const accounts = await SCAccount.find(accountFilter, { username: 1, watched: 1 }).lean<IAccount[]>()
   const imported = Object.fromEntries(accounts.map(({ username, watched }) => [username, watched]))
   return users.map(({ name, watched = {}, senscritique = [] }) => {
     const linked = senscritique.map((username) => imported[username] ?? {})

@@ -6,7 +6,7 @@ import {
   markWatched,
   unmarkWatched,
   updatePreferences,
-  updateSensCritique,
+  updateSC,
 } from '../../src/controllers/users.js'
 import { user } from '../../src/middlewares/user.js'
 import { router } from '../../src/router.js'
@@ -33,7 +33,7 @@ describe('routes', () => {
     const routes = router()
     expect(routes.get).toHaveBeenCalledWith('/me', user, getMe)
     expect(routes.put).toHaveBeenCalledWith('/me/preferences', user, updatePreferences)
-    expect(routes.put).toHaveBeenCalledWith('/me/senscritique', user, updateSensCritique)
+    expect(routes.put).toHaveBeenCalledWith('/me/senscritique', user, updateSC)
     expect(routes.get).toHaveBeenCalledWith('/watchers', user, getWatchers)
     expect(routes.put).toHaveBeenCalledWith('/movies/:id/watched', user, markWatched)
     expect(routes.delete).toHaveBeenCalledWith('/movies/:id/watched', user, unmarkWatched)

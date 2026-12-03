@@ -72,10 +72,10 @@ describe('getMovies', () => {
 
   it('should hide movies watched within the given days by the chosen watchers', async () => {
     vi.mocked(getWatchedIds).mockResolvedValue([7])
-    const query = { hideWatchedWithin: '90', watchedBy: 'user:jay,senscritique:aaduduv' }
+    const query = { hideWatchedWithin: '90', watchedBy: 'jay,zoe' }
     const { req, res } = mockReqRes({ query } as unknown as Request)
     await getMovies(req, res)
-    expect(getWatchedIds).toHaveBeenCalledWith(90, ['user:jay', 'senscritique:aaduduv'])
+    expect(getWatchedIds).toHaveBeenCalledWith(90, ['jay', 'zoe'])
     expect(Movie.find).toHaveBeenCalledWith({ id: { $nin: [7] }, edition: { $ne: true } })
   })
 
