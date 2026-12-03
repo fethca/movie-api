@@ -98,9 +98,8 @@ export async function getMovies(req: Request, res: Response) {
     } = schemas.getMovies.parse(req.query)
 
     const formattedDates = formatDates(dateRelease, dateReleaseOrder)
-    const watched = hideWatchedWithin
-      ? await getWatchedIds(hideWatchedWithin, watchedBy ? watchedBy.split(',') : undefined)
-      : []
+    const watchers = watchedBy?.split(',').filter(Boolean)
+    const watched = hideWatchedWithin ? await getWatchedIds(hideWatchedWithin, watchers) : []
     const filters = {
       ..._in('senscritique.directors', directors),
       ..._in('senscritique.actors.actor', actors),
@@ -162,7 +161,8 @@ export async function getVersions(req: Request, res: Response) {
     const { id } = schemas.movieId.parse(req.params)
     const movie = await Movie.findOne({ id })
     const tmdbId = movie?.tmdb?.tmdbId
-    const versions = tmdbId ? await Movie.find({ 'tmdb.tmdbId': tmdbId, id: { $ne: id } }) : []
+    const filter = { 'tmdb.tmdbId': tmdbId, id: { $ne: id } }
+    const versions = tmdbId ? await Movie.find(filter) : []
     res.json({ versions })
     success()
   } catch (error) {
@@ -310,9 +310,9 @@ export async function getGenres(req: Request, res: Response) {
     const { source } = schemas.getGenres.parse(req.query)
     const query = source === 'senscritique' ? 'senscritique.genresInfos' : 'tmdb.genres'
 
-    const genres = (await Movie.distinct(query)).filter(Boolean)
+    const genres = await Movie.distinct(query)
 
-    res.json({ genres })
+    res.json({ genres: genres.filter(Boolean) })
     success()
   } catch (error) {
     res.status(500).send(failure(error).message)
@@ -333,10 +333,8 @@ export async function getCategories(req: Request, res: Response) {
 export async function getCountries(req: Request, res: Response) {
   const { success, failure } = req.logger.action('get_countries')
   try {
-    const countries = await Movie.distinct('senscritique.countries', { countries: { $nin: ['', null] } }).collation({
-      locale: 'fr',
-    })
-    res.json({ countries })
+    const countries = await Movie.distinct('senscritique.countries').collation({ locale: 'fr' })
+    res.json({ countries: countries.filter(Boolean) })
     success()
   } catch (error) {
     res.status(500).send(failure(error).message)
@@ -346,8 +344,8 @@ export async function getCountries(req: Request, res: Response) {
 export async function getLanguages(req: Request, res: Response) {
   const { success, failure } = req.logger.action('get_languages')
   try {
-    const languages = (await Movie.distinct('tmdb.originalLanguage.name')).filter(Boolean).sort()
-    res.json({ languages })
+    const languages = await Movie.distinct('tmdb.originalLanguage.name')
+    res.json({ languages: languages.filter(Boolean).sort() })
     success()
   } catch (error) {
     res.status(500).send(failure(error).message)

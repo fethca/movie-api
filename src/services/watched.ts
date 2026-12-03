@@ -2,6 +2,7 @@ import { IWatched, SensCritiqueAccount } from '@fethcat/shared/senscritique'
 import { User } from '../models/user.js'
 
 type IUserWatched = { name: string; watched: IWatched }
+type IAccount = { username: string; watched: IWatched }
 
 const day = 24 * 60 * 60 * 1000
 
@@ -19,21 +20,17 @@ export function mergeWatched(own: IWatched, imported: IWatched[]): IWatched {
 }
 
 export async function getUsersWatched(names?: string[]): Promise<IUserWatched[]> {
-  const users = await User.find(names ? { name: { $in: names } } : {}, { name: 1, watched: 1, senscritique: 1 }).lean<
-    (IUserWatched & { senscritique?: string[] })[]
-  >()
+  const filter = names?.length ? { name: { $in: names } } : {}
+  const projection = { name: 1, watched: 1, senscritique: 1 }
+  const users = await User.find(filter, projection).lean<(IUserWatched & { senscritique?: string[] })[]>()
   const usernames = users.flatMap(({ senscritique = [] }) => senscritique)
-  const accounts = await SensCritiqueAccount.find({ username: { $in: usernames } }, { username: 1, watched: 1 }).lean<
-    { username: string; watched: IWatched }[]
-  >()
+  const accountFilter = { username: { $in: usernames } }
+  const accounts = await SensCritiqueAccount.find(accountFilter, { username: 1, watched: 1 }).lean<IAccount[]>()
   const imported = Object.fromEntries(accounts.map(({ username, watched }) => [username, watched]))
-  return users.map(({ name, watched = {}, senscritique = [] }) => ({
-    name,
-    watched: mergeWatched(
-      watched,
-      senscritique.map((username) => imported[username] ?? {}),
-    ),
-  }))
+  return users.map(({ name, watched = {}, senscritique = [] }) => {
+    const linked = senscritique.map((username) => imported[username] ?? {})
+    return { name, watched: mergeWatched(watched, linked) }
+  })
 }
 
 export function getWatchers(): Promise<string[]> {

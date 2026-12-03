@@ -90,7 +90,7 @@ describe('getMovies', () => {
     vi.mocked(getWatchedIds).mockResolvedValue([])
     const { req, res } = mockReqRes({ query: { hideWatchedWithin: '365', watchedBy: '' } } as unknown as Request)
     await getMovies(req, res)
-    expect(getWatchedIds).toHaveBeenCalledWith(365, undefined)
+    expect(getWatchedIds).toHaveBeenCalledWith(365, [])
   })
 
   const sourceQuery = { genres: 'Action', rating: '7,10', ratingOrder: 'gte,lte' }
