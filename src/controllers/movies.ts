@@ -5,8 +5,8 @@ import { Request, Response } from 'express'
 import Fuse from 'fuse.js'
 import { z } from 'zod'
 import { _compare, _exists, _in, _is, formatDates, formatSort } from '../helpers/mongo.js'
-import { getWatchedSince } from '../models/user.js'
 import { actorList, directorList, pollList } from '../services.js'
+import { getWatchedIds } from '../services/watched.js'
 import { booleanSchema, paginationSchema } from '../types.js'
 
 const schemas = {
@@ -23,7 +23,7 @@ const schemas = {
       genres: z.string().optional(),
       languages: z.string().optional(),
       genresSource: z.enum(['senscritique', 'tmdb']).optional(),
-      hideWatchedWithin: z.coerce.number().optional(),
+      hideWatchedWithin: z.union([z.literal('all'), z.coerce.number()]).optional(),
       opsLastUpdate: z.string().optional(),
       opsLastUpdateOrder: z.enum(['gte', 'lte']).optional(),
       pageSize: z.string().optional(),
@@ -41,6 +41,7 @@ const schemas = {
       sortOrder: z.enum(['asc', 'desc']).default('desc'),
       sortValue: z.string().default('tmdb.popularity'),
       unfound: booleanSchema,
+      watchedBy: z.string().optional(),
     })
     .merge(paginationSchema),
   getDirectors: z.object({ pageSize: z.coerce.number().default(500) }),
@@ -93,10 +94,11 @@ export async function getMovies(req: Request, res: Response) {
       sortOrder,
       sortValue,
       unfound,
+      watchedBy,
     } = schemas.getMovies.parse(req.query)
 
     const formattedDates = formatDates(dateRelease, dateReleaseOrder)
-    const watched = hideWatchedWithin ? await getWatchedSince(hideWatchedWithin) : []
+    const watched = hideWatchedWithin ? await getWatchedIds(hideWatchedWithin, watchedBy?.split(',')) : []
     const filters = {
       ..._in('senscritique.directors', directors),
       ..._in('senscritique.actors.actor', actors),

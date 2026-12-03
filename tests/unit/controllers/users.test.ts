@@ -1,7 +1,20 @@
 import { Request } from 'express'
-import { getMe, markWatched, unmarkWatched, updatePreferences } from '../../../src/controllers/users.js'
+import {
+  getMe,
+  getWatchers,
+  markWatched,
+  unmarkWatched,
+  updatePreferences,
+  updateSensCritique,
+} from '../../../src/controllers/users.js'
+import { SensCritiqueAccount } from '../../../src/models/senscritique.js'
 import { User } from '../../../src/models/user.js'
+import { syncSensCritique } from '../../../src/services/senscritique.js'
+import { getWatchers as watchers } from '../../../src/services/watched.js'
 import { mockReqRes } from '../../mock.js'
+
+vi.mock('../../../src/services/senscritique.js')
+vi.mock('../../../src/services/watched.js')
 
 function request(request: object) {
   const { req, res } = mockReqRes({ user: 'jay', ...request } as unknown as Request)
@@ -72,5 +85,48 @@ describe('watched', () => {
     const { req, res } = request({ params: { id: '42' } })
     await unmarkWatched(req, res)
     expect(User.updateOne).toHaveBeenCalledWith({ name: 'jay' }, { $unset: { 'watched.42': 1 } })
+  })
+})
+
+describe('updateSensCritique', () => {
+  beforeEach(() => {
+    vi.spyOn(SensCritiqueAccount, 'distinct').mockResolvedValue(['aaduduv'] as never)
+    vi.spyOn(User, 'distinct').mockResolvedValue(['aaduduv', 'zoe'] as never)
+    vi.spyOn(User, 'updateOne').mockResolvedValue({} as never)
+    vi.spyOn(SensCritiqueAccount, 'deleteMany').mockResolvedValue({} as never)
+  })
+
+  it('should import only the accounts not known yet and link them to the user', async () => {
+    const { req, res } = request({ body: { usernames: ['aaduduv', 'zoe'] } })
+    await updateSensCritique(req, res)
+    expect(syncSensCritique).toHaveBeenCalledTimes(1)
+    expect(syncSensCritique).toHaveBeenCalledWith('zoe')
+    expect(User.updateOne).toHaveBeenCalledWith({ name: 'jay' }, { senscritique: ['aaduduv', 'zoe'] }, { upsert: true })
+    expect(res.sendStatus).toHaveBeenCalledWith(200)
+  })
+
+  it('should drop the accounts nobody links anymore', async () => {
+    const { req, res } = request({ body: { usernames: [] } })
+    await updateSensCritique(req, res)
+    expect(SensCritiqueAccount.deleteMany).toHaveBeenCalledWith({ username: { $nin: ['aaduduv', 'zoe'] } })
+  })
+
+  it('should not link an account that failed to import', async () => {
+    vi.mocked(syncSensCritique).mockRejectedValue(new Error('Unknown SensCritique user zoe'))
+    const { req, res } = request({ body: { usernames: ['zoe'] } })
+    res.status = vi.fn().mockReturnValue({ send: vi.fn() })
+    await updateSensCritique(req, res)
+    expect(User.updateOne).not.toHaveBeenCalled()
+    expect(res.status).toHaveBeenCalledWith(500)
+  })
+})
+
+describe('getWatchers', () => {
+  it('should return the watchers', async () => {
+    const list = [{ id: 'user:jay', name: 'jay', source: 'user' }]
+    vi.mocked(watchers).mockResolvedValue(list as never)
+    const { req, res } = request({})
+    await getWatchers(req, res)
+    expect(res.json).toHaveBeenCalledWith({ watchers: list })
   })
 })

@@ -5,9 +5,11 @@ import express, { json, urlencoded } from 'express'
 import helmet from 'helmet'
 import { Server } from 'http'
 import { limiter } from './middlewares/limiter.js'
+import { SensCritiqueAccount } from './models/senscritique.js'
 import { logger } from './middlewares/logger.js'
 import { router } from './router.js'
 import { actorList, directorList, movieList, pollList, radarr } from './services.js'
+import { syncSensCritique } from './services/senscritique.js'
 import { Message, settings } from './settings.js'
 
 const { instanceId, logs, metadata } = settings
@@ -23,6 +25,7 @@ export class App {
       await this.initDb(dbUri)
       await this.initMoviesConfigs()
       const server = await this.startServer()
+      setInterval(() => void this.syncSensCritique(), settings.senscritique.syncInterval)
       process.on('SIGTERM', this.exit.bind(this, server))
       success()
     } catch (error) {
@@ -77,6 +80,19 @@ export class App {
       success()
     } catch (error) {
       throw failure(error)
+    }
+  }
+
+  async syncSensCritique() {
+    const accounts = await SensCritiqueAccount.find({}, { username: 1 }).lean<{ username: string }[]>()
+    for (const { username } of accounts) {
+      const { success, failure } = this.logger.action('senscritique_sync', { username })
+      try {
+        await syncSensCritique(username)
+        success()
+      } catch (error) {
+        failure(error)
+      }
     }
   }
 

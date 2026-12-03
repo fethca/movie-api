@@ -14,6 +14,7 @@ const env = validateEnv({
   RADARR_URL: str(),
   RADARR_KEY: str(),
   SC_URL: str(),
+  SC_SYNC_INTERVAL: num({ default: 86400000 }),
   DB_NAME: str(),
   DB_URL: str(),
   CRON_INTERVAL: num({ default: 3600 }),
@@ -48,6 +49,7 @@ export const settings = {
   },
   senscritique: {
     url: env.SC_URL,
+    syncInterval: env.SC_SYNC_INTERVAL,
   },
   mongo: {
     dbName: env.DB_NAME,
@@ -96,6 +98,7 @@ export const messages = [
   'sens_critique_parse',
   'sens_critique_process_movie',
   'sens_critique_scrappe',
+  'senscritique_sync',
   'set_last_cloudflare_date',
   'start_cron',
   'start_server',

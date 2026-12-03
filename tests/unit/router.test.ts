@@ -1,6 +1,13 @@
 import { Router } from 'express'
 import { getStatus } from '../../src/controllers/status.js'
-import { getMe, markWatched, unmarkWatched, updatePreferences } from '../../src/controllers/users.js'
+import {
+  getMe,
+  getWatchers,
+  markWatched,
+  unmarkWatched,
+  updatePreferences,
+  updateSensCritique,
+} from '../../src/controllers/users.js'
 import { user } from '../../src/middlewares/user.js'
 import { router } from '../../src/router.js'
 
@@ -26,6 +33,8 @@ describe('routes', () => {
     const routes = router()
     expect(routes.get).toHaveBeenCalledWith('/me', user, getMe)
     expect(routes.put).toHaveBeenCalledWith('/me/preferences', user, updatePreferences)
+    expect(routes.put).toHaveBeenCalledWith('/me/senscritique', user, updateSensCritique)
+    expect(routes.get).toHaveBeenCalledWith('/watchers', user, getWatchers)
     expect(routes.put).toHaveBeenCalledWith('/movies/:id/watched', user, markWatched)
     expect(routes.delete).toHaveBeenCalledWith('/movies/:id/watched', user, unmarkWatched)
   })
