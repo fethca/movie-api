@@ -76,9 +76,9 @@ export async function updateSensCritique(req: Request, res: Response) {
     await User.updateOne({ name: req.user }, { senscritique: usernames }, { upsert: true })
     await SensCritiqueAccount.deleteMany({ username: { $nin: await User.distinct('senscritique') } })
     await SensCritiqueAccount.insertMany(added.map((username) => ({ username })))
+    const imported = await SensCritiqueAccount.distinct('username', { syncedAt: { $exists: true } })
     res.sendStatus(202)
     success()
-    const imported = await SensCritiqueAccount.distinct('username', { syncedAt: { $exists: true } })
     for (const username of usernames.filter((username) => !imported.includes(username))) {
       void importSensCritique(req, username)
     }
