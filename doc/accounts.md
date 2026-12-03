@@ -29,8 +29,11 @@ A `users` document is created on the first `GET /api/me`:
 
 Movie ids are SensCritique product ids, so a SensCritique collection maps directly onto watched movies. Accounts are read from the public GraphQL API (`SC_URL`) without any login, and stored once in `senscritique_accounts`, shared by every user who links them. An account nobody links anymore is deleted.
 
-SensCritique only exposes a date when its user filled in "vu le" (`dateDone`), not when they rated the movie. So:
+A seen movie is dated, in order of preference, by:
 
-- the first import keeps `dateDone`, or stores the movie with no date
-- a sync every `SC_SYNC_INTERVAL` (one day by default) dates movies newly seen since the last sync to the sync day, and keeps known dates
-- undated movies count as seen long ago: only `hideWatchedWithin=all` hides them
+1. the "vu le" date its user filled in (`dateDone`), rarely set
+2. the date of its latest rating in the user's public activity feed (`Feed` query, by user id). This is the rating date, which can be later than the viewing. The feed misses some movies, about a third for the account tested
+3. otherwise, on the first import, no date: the movie counts as seen long ago, so only `hideWatchedWithin=all` hides it
+4. otherwise, on later syncs, the sync day for a movie newly seen since the last sync, or the date already known
+
+Every `SC_SYNC_INTERVAL` (one day by default) each account is synced again. These are undocumented SensCritique APIs, so they can change without notice.
