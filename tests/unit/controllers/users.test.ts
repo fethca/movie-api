@@ -1,5 +1,5 @@
 import { mockAction } from '@fethcat/logger'
-import { SCAccount, fetchSCUserId, syncSC } from '@fethcat/shared/sc'
+import { SCAccountModel, fetchSCUserId, syncSC } from '@fethcat/shared/sc'
 import { Request } from 'express'
 import {
   getMe,
@@ -104,12 +104,12 @@ describe('watched', () => {
 
 describe('updateSC', () => {
   beforeEach(() => {
-    vi.spyOn(SCAccount, 'distinct').mockImplementation(
+    vi.spyOn(SCAccountModel, 'distinct').mockImplementation(
       (_field, filter) => Promise.resolve(filter ? ['aaduduv'] : ['aaduduv', 'failed']) as never,
     )
     vi.spyOn(User, 'distinct').mockResolvedValue(['aaduduv', 'zoe'] as never)
     vi.spyOn(User, 'updateOne').mockResolvedValue({} as never)
-    vi.spyOn(SCAccount, 'insertMany').mockResolvedValue([] as never)
+    vi.spyOn(SCAccountModel, 'insertMany').mockResolvedValue([] as never)
   })
 
   it('should link the accounts and answer before importing the new ones', async () => {
@@ -117,7 +117,7 @@ describe('updateSC', () => {
     await updateSC(req, res)
     expect(fetchSCUserId).toHaveBeenCalledWith('url', 'zoe')
     expect(User.updateOne).toHaveBeenCalledWith({ name: 'jay' }, { senscritique: ['aaduduv', 'zoe'] }, { upsert: true })
-    expect(SCAccount.insertMany).toHaveBeenCalledWith([{ username: 'zoe' }])
+    expect(SCAccountModel.insertMany).toHaveBeenCalledWith([{ username: 'zoe' }])
     expect(res.sendStatus).toHaveBeenCalledWith(202)
     expect(syncSC).toHaveBeenCalledTimes(1)
     expect(syncSC).toHaveBeenCalledWith('url', 'zoe')
@@ -127,7 +127,7 @@ describe('updateSC', () => {
     const { req, res } = request({ body: { usernames: ['aaduduv', 'failed'] } })
     await updateSC(req, res)
     expect(fetchSCUserId).not.toHaveBeenCalled()
-    expect(SCAccount.insertMany).toHaveBeenCalledWith([])
+    expect(SCAccountModel.insertMany).toHaveBeenCalledWith([])
     expect(syncSC).toHaveBeenCalledWith('url', 'failed')
   })
 
@@ -135,14 +135,14 @@ describe('updateSC', () => {
     const { req, res } = request({ body: { usernames: ['zoe', 'zoe'] } })
     await updateSC(req, res)
     expect(User.updateOne).toHaveBeenCalledWith({ name: 'jay' }, { senscritique: ['zoe'] }, { upsert: true })
-    expect(SCAccount.insertMany).toHaveBeenCalledWith([{ username: 'zoe' }])
+    expect(SCAccountModel.insertMany).toHaveBeenCalledWith([{ username: 'zoe' }])
   })
 
   it('should keep the imported list of an unlinked account', async () => {
-    vi.spyOn(SCAccount, 'deleteMany')
+    vi.spyOn(SCAccountModel, 'deleteMany')
     const { req, res } = request({ body: { usernames: [] } })
     await updateSC(req, res)
-    expect(SCAccount.deleteMany).not.toHaveBeenCalled()
+    expect(SCAccountModel.deleteMany).not.toHaveBeenCalled()
   })
 
   it('should not link an unknown account', async () => {

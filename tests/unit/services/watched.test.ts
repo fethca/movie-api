@@ -1,11 +1,11 @@
-import { IWatched, SCAccount } from '@fethcat/shared/sc'
+import { Watched, SCAccountModel } from '@fethcat/shared/sc'
 import { User } from '../../../src/models/user.js'
 import { getUsersWatched, getWatchedIds, getWatchers, mergeWatched } from '../../../src/services/watched.js'
 
 describe('mergeWatched', () => {
   it('should prefer the date set in the app, else the newest imported date', () => {
     const own = { 1: new Date('2019-01-01') }
-    const imported: IWatched[] = [
+    const imported: Watched[] = [
       { 1: new Date('2016-01-01'), 2: new Date('2020-01-01'), 3: null },
       { 2: new Date('2022-01-01'), 3: new Date('2010-01-01') },
     ]
@@ -29,7 +29,7 @@ describe('watched', () => {
     ]
     vi.spyOn(User, 'find').mockReturnValue({ lean: vi.fn().mockResolvedValue(users) } as never)
     vi.spyOn(User, 'distinct').mockResolvedValue(['jay', 'zoe'] as never)
-    vi.spyOn(SCAccount, 'find').mockReturnValue({ lean: vi.fn().mockResolvedValue(accounts) } as never)
+    vi.spyOn(SCAccountModel, 'find').mockReturnValue({ lean: vi.fn().mockResolvedValue(accounts) } as never)
   })
 
   afterEach(() => {
@@ -46,7 +46,7 @@ describe('watched', () => {
       watched: { 1: new Date('2019-01-01'), 2: new Date('2026-11-30'), 4: null, 5: new Date('2026-10-01') },
     })
     expect(User.find).toHaveBeenCalledWith({ name: { $in: ['jay'] } }, { name: 1, watched: 1, senscritique: 1 })
-    expect(SCAccount.find).toHaveBeenCalledWith({ username: { $in: ['aaduduv'] } }, { username: 1, watched: 1 })
+    expect(SCAccountModel.find).toHaveBeenCalledWith({ username: { $in: ['aaduduv'] } }, { username: 1, watched: 1 })
   })
 
   it('should hide movies watched within the given days, where the app date wins', async () => {

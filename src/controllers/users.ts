@@ -1,4 +1,4 @@
-import { SCAccount, fetchSCUserId, syncSC } from '@fethcat/shared/sc'
+import { SCAccountModel, fetchSCUserId, syncSC } from '@fethcat/shared/sc'
 import { Request, Response } from 'express'
 import { z } from 'zod'
 import { User } from '../models/user.js'
@@ -71,17 +71,19 @@ export async function updateSC(req: Request, res: Response) {
   const { success, failure } = req.logger.action('update_sc')
   try {
     const { usernames } = schemas.updateSC.parse(req.body)
-    const known = await SCAccount.distinct('username')
+    const known = await SCAccountModel.distinct('username')
     const added = usernames.filter((username) => !known.includes(username))
     for (const username of added) await fetchSCUserId(settings.sc.url, username)
+
     await User.updateOne({ name: req.user }, { senscritique: usernames }, { upsert: true })
-    await SCAccount.insertMany(added.map((username) => ({ username })))
-    const imported = await SCAccount.distinct('username', { syncedAt: { $exists: true } })
+    await SCAccountModel.insertMany(added.map((username) => ({ username })))
+    const imported = await SCAccountModel.distinct('username', { syncedAt: { $exists: true } })
+    const pending = usernames.filter((username) => !imported.includes(username))
+
     res.sendStatus(202)
     success()
-    for (const username of usernames.filter((username) => !imported.includes(username))) {
-      void importSC(req, username)
-    }
+
+    for (const username of pending) void importSC(req, username)
   } catch (error) {
     res.status(500).send(failure(error).message)
   }
