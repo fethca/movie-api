@@ -49,8 +49,6 @@ RUN NODE_OPTIONS="--max-old-space-size=4096" pnpm build
 
 FROM base AS release
 
-ENV NODE_ENV=production
-
 COPY --from=source --chown=node:node /usr/app/package.json /usr/app/package.json
 COPY --from=dependencies --chown=node:node /usr/app/node_modules/ /usr/app/node_modules/
 COPY --from=build --chown=node:node /usr/app/dist/ /usr/app/dist/

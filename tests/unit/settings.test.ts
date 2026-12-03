@@ -1,21 +1,22 @@
 describe('settings', () => {
   beforeEach(() => {
     vi.resetModules()
+    vi.stubEnv('DEV_USER', 'jay')
   })
 
   afterEach(() => {
     vi.unstubAllEnvs()
   })
 
-  it('should refuse a dev user in production', async () => {
-    vi.stubEnv('NODE_ENV', 'production')
-    vi.stubEnv('DEV_USER', 'jay')
-    await expect(import('../../src/settings.js')).rejects.toThrow('DEV_USER must not be set in production')
-  })
-
-  it('should accept a dev user outside production', async () => {
-    vi.stubEnv('DEV_USER', 'jay')
+  it('should use the dev user locally', async () => {
+    vi.stubEnv('APP_STAGE', 'local')
     const { settings } = await import('../../src/settings.js')
     expect(settings.auth.devUser).toBe('jay')
+  })
+
+  it.each(['dev', 'prod', 'test'])('should ignore the dev user in %s', async (stage) => {
+    vi.stubEnv('APP_STAGE', stage)
+    const { settings } = await import('../../src/settings.js')
+    expect(settings.auth.devUser).toBe('')
   })
 })
