@@ -1,4 +1,4 @@
-import { SensCritiqueAccount } from '../models/senscritique.js'
+import { SensCritiqueAccount } from '@fethcat/shared/senscritique'
 import { User } from '../models/user.js'
 
 type IWatched = Record<string, Date | null>
@@ -8,7 +8,8 @@ const day = 24 * 60 * 60 * 1000
 
 async function getWatchedLists(): Promise<(IWatcher & { watched: IWatched })[]> {
   const users = await User.find({}, { name: 1, watched: 1 }).lean<{ name: string; watched: IWatched }[]>()
-  const accounts = await SensCritiqueAccount.find({}, { username: 1, watched: 1 }).lean<
+  const linked = await User.distinct('senscritique')
+  const accounts = await SensCritiqueAccount.find({ username: { $in: linked } }, { username: 1, watched: 1 }).lean<
     { username: string; watched: IWatched }[]
   >()
   return [

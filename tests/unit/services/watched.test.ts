@@ -1,4 +1,4 @@
-import { SensCritiqueAccount } from '../../../src/models/senscritique.js'
+import { SensCritiqueAccount } from '@fethcat/shared/senscritique'
 import { User } from '../../../src/models/user.js'
 import { getWatchedIds, getWatchers } from '../../../src/services/watched.js'
 
@@ -11,6 +11,7 @@ describe('watched', () => {
     ]
     const accounts = [{ username: 'aaduduv', watched: { 1: null, 4: null, 5: new Date('2026-10-01') } }]
     vi.spyOn(User, 'find').mockReturnValue({ lean: vi.fn().mockResolvedValue(users) } as never)
+    vi.spyOn(User, 'distinct').mockResolvedValue(['aaduduv'] as never)
     vi.spyOn(SensCritiqueAccount, 'find').mockReturnValue({ lean: vi.fn().mockResolvedValue(accounts) } as never)
   })
 
@@ -32,6 +33,14 @@ describe('watched', () => {
 
   it('should return every movie anyone watched, undated included', async () => {
     expect(await getWatchedIds('all')).toEqual([1, 2, 3, 4, 5])
+  })
+
+  it('should only read linked accounts', async () => {
+    await getWatchers()
+    expect(SensCritiqueAccount.find).toHaveBeenCalledWith(
+      { username: { $in: ['aaduduv'] } },
+      { username: 1, watched: 1 },
+    )
   })
 
   it('should only count the chosen watchers', async () => {

@@ -27,7 +27,7 @@ A `users` document is created on the first `GET /api/me`:
 
 ## SensCritique
 
-Movie ids are SensCritique product ids, so a SensCritique collection maps directly onto watched movies. Accounts are read from the public GraphQL API (`SC_URL`) without any login, and stored once in `senscritique_accounts`, shared by every user who links them. An account nobody links anymore is deleted.
+Movie ids are SensCritique product ids, so a SensCritique collection maps directly onto watched movies. Accounts are read from the public GraphQL API (`SC_URL`) without any login, through `@fethcat/shared/senscritique`, and stored once in `senscritique_accounts`, shared by every user who links them. Unlinking an account keeps its imported list, which only counts while some user links it.
 
 A seen movie is dated, in order of preference, by:
 
@@ -37,4 +37,4 @@ A seen movie is dated, in order of preference, by:
 4. the date already known
 5. the movie's release date (original, else French, else January 1st of its production year), assuming people saw it when it came out. A date set by hand in the app is stored on the user and still counts
 
-Every `SC_SYNC_INTERVAL` (one day by default) each account is synced again. These are undocumented SensCritique APIs, so they can change without notice.
+movie-api only runs the first import. movie-scrapper syncs linked accounts every night: only the activity newer than the last one seen, with a full sync once a week since the feed misses some movies. These are undocumented SensCritique APIs, so they can change without notice.

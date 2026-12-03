@@ -1,9 +1,9 @@
+import { SensCritiqueAccount, fetchSensCritiqueUserId, syncSensCritique } from '@fethcat/shared/senscritique'
 import { Request, Response } from 'express'
 import { z } from 'zod'
-import { SensCritiqueAccount } from '../models/senscritique.js'
 import { User } from '../models/user.js'
-import { checkSensCritiqueUser, syncSensCritique } from '../services/senscritique.js'
 import { getWatchers as watchers } from '../services/watched.js'
+import { settings } from '../settings.js'
 
 const schemas = {
   updatePreferences: z.object({ preferences: z.record(z.string(), z.unknown()) }),
@@ -72,9 +72,8 @@ export async function updateSensCritique(req: Request, res: Response) {
     const { usernames } = schemas.updateSensCritique.parse(req.body)
     const known = await SensCritiqueAccount.distinct('username')
     const added = usernames.filter((username) => !known.includes(username))
-    for (const username of added) await checkSensCritiqueUser(username)
+    for (const username of added) await fetchSensCritiqueUserId(settings.senscritique.url, username)
     await User.updateOne({ name: req.user }, { senscritique: usernames }, { upsert: true })
-    await SensCritiqueAccount.deleteMany({ username: { $nin: await User.distinct('senscritique') } })
     await SensCritiqueAccount.insertMany(added.map((username) => ({ username })))
     const imported = await SensCritiqueAccount.distinct('username', { syncedAt: { $exists: true } })
     res.sendStatus(202)
@@ -90,7 +89,7 @@ export async function updateSensCritique(req: Request, res: Response) {
 async function importSensCritique(req: Request, username: string) {
   const { success, failure } = req.logger.action('import_senscritique', { username })
   try {
-    await syncSensCritique(username)
+    await syncSensCritique(settings.senscritique.url, username)
     success()
   } catch (error) {
     failure(error)
