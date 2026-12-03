@@ -10,7 +10,7 @@ import {
   updateSensCritique,
 } from '../../../src/controllers/users.js'
 import { User } from '../../../src/models/user.js'
-import { getWatchers as watchers } from '../../../src/services/watched.js'
+import { getUsersWatched, getWatchers as watchers } from '../../../src/services/watched.js'
 import { mockReqRes } from '../../mock.js'
 
 vi.mock('@fethcat/shared/senscritique', async (importOriginal) => ({
@@ -30,6 +30,7 @@ describe('getMe', () => {
   it('should create the user on its first visit and return it', async () => {
     const user = { name: 'jay', preferences: {}, watched: {} }
     vi.spyOn(User, 'findOneAndUpdate').mockResolvedValue(user)
+    vi.mocked(getUsersWatched).mockResolvedValue([{ name: 'jay', watched: {} }])
     const { req, res } = request({})
     await getMe(req, res)
     expect(User.findOneAndUpdate).toHaveBeenCalledWith(
@@ -38,6 +39,15 @@ describe('getMe', () => {
       { upsert: true, new: true },
     )
     expect(res.json).toHaveBeenCalledWith({ user })
+  })
+
+  it('should return the watched movies merged with the linked accounts', async () => {
+    vi.spyOn(User, 'findOneAndUpdate').mockResolvedValue({ name: 'jay', watched: {} })
+    vi.mocked(getUsersWatched).mockResolvedValue([{ name: 'jay', watched: { 1: new Date('2016-01-01') } }])
+    const { req, res } = request({})
+    await getMe(req, res)
+    expect(getUsersWatched).toHaveBeenCalledWith(['jay'])
+    expect(res.json).toHaveBeenCalledWith({ user: { name: 'jay', watched: { 1: new Date('2016-01-01') } } })
   })
 })
 
@@ -155,7 +165,7 @@ describe('updateSensCritique', () => {
 
 describe('getWatchers', () => {
   it('should return the watchers', async () => {
-    const list = [{ id: 'user:jay', name: 'jay', source: 'user' }]
+    const list = ['jay', 'zoe']
     vi.mocked(watchers).mockResolvedValue(list as never)
     const { req, res } = request({})
     await getWatchers(req, res)

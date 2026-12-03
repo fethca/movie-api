@@ -2,7 +2,7 @@ import { SensCritiqueAccount, fetchSensCritiqueUserId, syncSensCritique } from '
 import { Request, Response } from 'express'
 import { z } from 'zod'
 import { User } from '../models/user.js'
-import { getWatchers as watchers } from '../services/watched.js'
+import { getUsersWatched, getWatchers as watchers } from '../services/watched.js'
 import { settings } from '../settings.js'
 
 const schemas = {
@@ -22,7 +22,8 @@ export async function getMe(req: Request, res: Response) {
       { $setOnInsert: { name: req.user } },
       { upsert: true, new: true },
     )
-    res.json({ user })
+    const [{ watched }] = await getUsersWatched([user.name])
+    res.json({ user: { ...user, watched } })
     success()
   } catch (error) {
     res.status(500).send(failure(error).message)

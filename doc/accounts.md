@@ -22,8 +22,12 @@ A `users` document is created on the first `GET /api/me`:
 - `PUT /movies/:id/watched` with optional `{ date }` marks the movie as watched at that date, now by default
 - `DELETE /movies/:id/watched`
 - `PUT /me/senscritique` with `{ usernames }` links SensCritique accounts. It checks that new usernames exist (and fails without linking anything otherwise), answers `202`, then imports the new accounts in the background, which takes a few seconds
-- `GET /watchers` lists everyone whose watched movies can be hidden: app users (`user:<name>`) and linked SensCritique accounts (`senscritique:<username>`)
-- `GET /movies?hideWatchedWithin=<days|all>&watchedBy=<watcher ids>` hides movies watched within the last days, or ever with `all`, by the given watchers (comma separated, everyone by default), so people sorting together don't see what one of them just saw
+- `GET /watchers` lists the app users whose watched movies can be hidden
+- `GET /movies?hideWatchedWithin=<days|all>&watchedBy=<watcher ids>` hides movies watched within the last days, or ever with `all`, by the given users (comma separated names, everyone by default), so people sorting together don't see what one of them just saw
+
+## Watched date
+
+A user's watched date for a movie is the one they set in the app, else the newest date from the SensCritique accounts they linked. `GET /me` returns these merged dates, and the filter uses them, so each user counts as one person. Clearing a date set in the app brings the imported one back.
 
 ## SensCritique
 
