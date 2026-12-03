@@ -22,8 +22,8 @@ A `users` document is created on the first `GET /api/me`:
 - `PUT /movies/:id/watched` with optional `{ date }` marks the movie as watched at that date, now by default
 - `DELETE /movies/:id/watched`
 - `PUT /me/senscritique` with `{ usernames }` links SensCritique accounts. It checks that new usernames exist (and fails without linking anything otherwise), answers `202`, then imports the new accounts in the background, which takes a few seconds
-- `GET /watchers` lists the app users whose watched movies can be hidden
-- `GET /movies?hideWatchedWithin=<days|all>&watchedBy=<watcher ids>` hides movies watched within the last days, or ever with `all`, by the given users (comma separated names, everyone by default), so people sorting together don't see what one of them just saw
+- `GET /watchers` lists the app users whose watched movies can be hidden, each with the SensCritique accounts they linked: `[{ name, accounts }]`
+- `GET /movies?hideWatchedWithin=<days|all>&watchedBy=<watcher ids>` hides movies watched within the last days, or ever with `all`, by the given watchers (comma separated, everyone by default). A user name counts that user with their linked accounts; `sc:<username>` counts only that SensCritique account, so people sorting together don't see what one of them just saw
 
 ## Watched date
 
