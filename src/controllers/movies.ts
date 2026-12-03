@@ -5,8 +5,8 @@ import { Request, Response } from 'express'
 import Fuse from 'fuse.js'
 import { z } from 'zod'
 import { _compare, _exists, _in, _is, formatDates, formatSort } from '../helpers/mongo.js'
-import { getWatchedSince } from '../models/user.js'
 import { actorList, directorList, pollList } from '../services.js'
+import { getWatchedIds } from '../services/watched.js'
 import { booleanSchema, paginationSchema } from '../types.js'
 
 const schemas = {
@@ -23,7 +23,7 @@ const schemas = {
       genres: z.string().optional(),
       languages: z.string().optional(),
       genresSource: z.enum(['senscritique', 'tmdb']).optional(),
-      hideWatchedWithin: z.coerce.number().optional(),
+      hideWatchedWithin: z.union([z.literal('all'), z.coerce.number()]).optional(),
       opsLastUpdate: z.string().optional(),
       opsLastUpdateOrder: z.enum(['gte', 'lte']).optional(),
       pageSize: z.string().optional(),
@@ -41,6 +41,7 @@ const schemas = {
       sortOrder: z.enum(['asc', 'desc']).default('desc'),
       sortValue: z.string().default('tmdb.popularity'),
       unfound: booleanSchema,
+      watchedBy: z.string().optional(),
     })
     .merge(paginationSchema),
   getDirectors: z.object({ pageSize: z.coerce.number().default(500) }),
@@ -93,10 +94,12 @@ export async function getMovies(req: Request, res: Response) {
       sortOrder,
       sortValue,
       unfound,
+      watchedBy,
     } = schemas.getMovies.parse(req.query)
 
     const formattedDates = formatDates(dateRelease, dateReleaseOrder)
-    const watched = hideWatchedWithin ? await getWatchedSince(hideWatchedWithin) : []
+    const watchers = watchedBy?.split(',').filter(Boolean)
+    const watched = hideWatchedWithin ? await getWatchedIds(hideWatchedWithin, watchers) : []
     const filters = {
       ..._in('senscritique.directors', directors),
       ..._in('senscritique.actors.actor', actors),
@@ -158,7 +161,8 @@ export async function getVersions(req: Request, res: Response) {
     const { id } = schemas.movieId.parse(req.params)
     const movie = await Movie.findOne({ id })
     const tmdbId = movie?.tmdb?.tmdbId
-    const versions = tmdbId ? await Movie.find({ 'tmdb.tmdbId': tmdbId, id: { $ne: id } }) : []
+    const filter = { 'tmdb.tmdbId': tmdbId, id: { $ne: id } }
+    const versions = tmdbId ? await Movie.find(filter) : []
     res.json({ versions })
     success()
   } catch (error) {
@@ -306,9 +310,9 @@ export async function getGenres(req: Request, res: Response) {
     const { source } = schemas.getGenres.parse(req.query)
     const query = source === 'senscritique' ? 'senscritique.genresInfos' : 'tmdb.genres'
 
-    const genres = (await Movie.distinct(query)).filter(Boolean)
+    const genres = await Movie.distinct(query)
 
-    res.json({ genres })
+    res.json({ genres: genres.filter(Boolean) })
     success()
   } catch (error) {
     res.status(500).send(failure(error).message)
@@ -329,10 +333,8 @@ export async function getCategories(req: Request, res: Response) {
 export async function getCountries(req: Request, res: Response) {
   const { success, failure } = req.logger.action('get_countries')
   try {
-    const countries = await Movie.distinct('senscritique.countries', { countries: { $nin: ['', null] } }).collation({
-      locale: 'fr',
-    })
-    res.json({ countries })
+    const countries = await Movie.distinct('senscritique.countries').collation({ locale: 'fr' })
+    res.json({ countries: countries.filter(Boolean) })
     success()
   } catch (error) {
     res.status(500).send(failure(error).message)
@@ -342,8 +344,8 @@ export async function getCountries(req: Request, res: Response) {
 export async function getLanguages(req: Request, res: Response) {
   const { success, failure } = req.logger.action('get_languages')
   try {
-    const languages = (await Movie.distinct('tmdb.originalLanguage.name')).filter(Boolean).sort()
-    res.json({ languages })
+    const languages = await Movie.distinct('tmdb.originalLanguage.name')
+    res.json({ languages: languages.filter(Boolean).sort() })
     success()
   } catch (error) {
     res.status(500).send(failure(error).message)

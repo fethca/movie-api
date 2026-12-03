@@ -1,7 +1,24 @@
+import { mockAction } from '@fethcat/logger'
+import { SCAccountModel, fetchSCUserId, syncSC } from '@fethcat/shared/sc'
 import { Request } from 'express'
-import { getMe, markWatched, unmarkWatched, updatePreferences } from '../../../src/controllers/users.js'
+import {
+  getMe,
+  getWatchers,
+  markWatched,
+  unmarkWatched,
+  updatePreferences,
+  updateSC,
+} from '../../../src/controllers/users.js'
 import { User } from '../../../src/models/user.js'
+import { getUsersWatched, getWatchers as watchers } from '../../../src/services/watched.js'
 import { mockReqRes } from '../../mock.js'
+
+vi.mock('@fethcat/shared/sc', async (importOriginal) => ({
+  ...(await importOriginal()),
+  fetchSCUserId: vi.fn(),
+  syncSC: vi.fn(),
+}))
+vi.mock('../../../src/services/watched.js')
 
 function request(request: object) {
   const { req, res } = mockReqRes({ user: 'jay', ...request } as unknown as Request)
@@ -13,6 +30,7 @@ describe('getMe', () => {
   it('should create the user on its first visit and return it', async () => {
     const user = { name: 'jay', preferences: {}, watched: {} }
     vi.spyOn(User, 'findOneAndUpdate').mockResolvedValue(user)
+    vi.mocked(getUsersWatched).mockResolvedValue([{ name: 'jay', watched: {} }])
     const { req, res } = request({})
     await getMe(req, res)
     expect(User.findOneAndUpdate).toHaveBeenCalledWith(
@@ -21,6 +39,15 @@ describe('getMe', () => {
       { upsert: true, new: true },
     )
     expect(res.json).toHaveBeenCalledWith({ user })
+  })
+
+  it('should return the watched movies merged with the linked accounts', async () => {
+    vi.spyOn(User, 'findOneAndUpdate').mockResolvedValue({ name: 'jay', watched: {} })
+    vi.mocked(getUsersWatched).mockResolvedValue([{ name: 'jay', watched: { 1: new Date('2016-01-01') } }])
+    const { req, res } = request({})
+    await getMe(req, res)
+    expect(getUsersWatched).toHaveBeenCalledWith(['jay'])
+    expect(res.json).toHaveBeenCalledWith({ user: { name: 'jay', watched: { 1: new Date('2016-01-01') } } })
   })
 })
 
@@ -72,5 +99,76 @@ describe('watched', () => {
     const { req, res } = request({ params: { id: '42' } })
     await unmarkWatched(req, res)
     expect(User.updateOne).toHaveBeenCalledWith({ name: 'jay' }, { $unset: { 'watched.42': 1 } })
+  })
+})
+
+describe('updateSC', () => {
+  beforeEach(() => {
+    vi.spyOn(SCAccountModel, 'distinct').mockImplementation(
+      (_field, filter) => Promise.resolve(filter ? ['aaduduv'] : ['aaduduv', 'failed']) as never,
+    )
+    vi.spyOn(User, 'distinct').mockResolvedValue(['aaduduv', 'zoe'] as never)
+    vi.spyOn(User, 'updateOne').mockResolvedValue({} as never)
+    vi.spyOn(SCAccountModel, 'insertMany').mockResolvedValue([] as never)
+  })
+
+  it('should link the accounts and answer before importing the new ones', async () => {
+    const { req, res } = request({ body: { usernames: ['aaduduv', 'zoe'] } })
+    await updateSC(req, res)
+    expect(fetchSCUserId).toHaveBeenCalledWith('url', 'zoe')
+    expect(User.updateOne).toHaveBeenCalledWith({ name: 'jay' }, { senscritique: ['aaduduv', 'zoe'] }, { upsert: true })
+    expect(SCAccountModel.insertMany).toHaveBeenCalledWith([{ username: 'zoe' }])
+    expect(res.sendStatus).toHaveBeenCalledWith(202)
+    expect(syncSC).toHaveBeenCalledTimes(1)
+    expect(syncSC).toHaveBeenCalledWith('url', 'zoe')
+  })
+
+  it('should retry importing an account whose import failed', async () => {
+    const { req, res } = request({ body: { usernames: ['aaduduv', 'failed'] } })
+    await updateSC(req, res)
+    expect(fetchSCUserId).not.toHaveBeenCalled()
+    expect(SCAccountModel.insertMany).toHaveBeenCalledWith([])
+    expect(syncSC).toHaveBeenCalledWith('url', 'failed')
+  })
+
+  it('should ignore duplicate usernames', async () => {
+    const { req, res } = request({ body: { usernames: ['zoe', 'zoe'] } })
+    await updateSC(req, res)
+    expect(User.updateOne).toHaveBeenCalledWith({ name: 'jay' }, { senscritique: ['zoe'] }, { upsert: true })
+    expect(SCAccountModel.insertMany).toHaveBeenCalledWith([{ username: 'zoe' }])
+  })
+
+  it('should keep the imported list of an unlinked account', async () => {
+    vi.spyOn(SCAccountModel, 'deleteMany')
+    const { req, res } = request({ body: { usernames: [] } })
+    await updateSC(req, res)
+    expect(SCAccountModel.deleteMany).not.toHaveBeenCalled()
+  })
+
+  it('should not link an unknown account', async () => {
+    vi.mocked(fetchSCUserId).mockRejectedValue(new Error('Unknown SensCritique user zoe'))
+    const { req, res } = request({ body: { usernames: ['zoe'] } })
+    res.status = vi.fn().mockReturnValue({ send: vi.fn() })
+    await updateSC(req, res)
+    expect(User.updateOne).not.toHaveBeenCalled()
+    expect(res.status).toHaveBeenCalledWith(500)
+  })
+
+  it('should log a failed import', async () => {
+    vi.mocked(syncSC).mockRejectedValue(new Error('500'))
+    const { req, res } = request({ body: { usernames: ['zoe'] } })
+    const { failure } = mockAction(req.logger)
+    await updateSC(req, res)
+    await vi.waitFor(() => expect(failure).toHaveBeenCalledWith(new Error('500')))
+  })
+})
+
+describe('getWatchers', () => {
+  it('should return the watchers', async () => {
+    const list = ['jay', 'zoe']
+    vi.mocked(watchers).mockResolvedValue(list as never)
+    const { req, res } = request({})
+    await getWatchers(req, res)
+    expect(res.json).toHaveBeenCalledWith({ watchers: list })
   })
 })
