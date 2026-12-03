@@ -2,7 +2,7 @@ import { Request, Response } from 'express'
 import { z } from 'zod'
 import { SensCritiqueAccount } from '../models/senscritique.js'
 import { User } from '../models/user.js'
-import { syncSensCritique } from '../services/senscritique.js'
+import { checkSensCritiqueUser, syncSensCritique } from '../services/senscritique.js'
 import { getWatchers as watchers } from '../services/watched.js'
 
 const schemas = {
@@ -69,15 +69,26 @@ export async function updateSensCritique(req: Request, res: Response) {
   try {
     const { usernames } = schemas.updateSensCritique.parse(req.body)
     const known = await SensCritiqueAccount.distinct('username')
-    for (const username of usernames.filter((username) => !known.includes(username))) {
-      await syncSensCritique(username)
-    }
+    const added = usernames.filter((username) => !known.includes(username))
+    for (const username of added) await checkSensCritiqueUser(username)
     await User.updateOne({ name: req.user }, { senscritique: usernames }, { upsert: true })
     await SensCritiqueAccount.deleteMany({ username: { $nin: await User.distinct('senscritique') } })
-    res.sendStatus(200)
+    await SensCritiqueAccount.insertMany(added.map((username) => ({ username })))
+    res.sendStatus(202)
     success()
+    for (const username of added) void importSensCritique(req, username)
   } catch (error) {
     res.status(500).send(failure(error).message)
+  }
+}
+
+async function importSensCritique(req: Request, username: string) {
+  const { success, failure } = req.logger.action('import_senscritique', { username })
+  try {
+    await syncSensCritique(username)
+    success()
+  } catch (error) {
+    failure(error)
   }
 }
 

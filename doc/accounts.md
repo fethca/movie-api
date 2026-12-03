@@ -21,7 +21,7 @@ A `users` document is created on the first `GET /api/me`:
 - `PUT /me/preferences` with `{ preferences }`
 - `PUT /movies/:id/watched` with optional `{ date }` marks the movie as watched at that date, now by default
 - `DELETE /movies/:id/watched`
-- `PUT /me/senscritique` with `{ usernames }` links SensCritique accounts, importing the ones not known yet. It fails without linking anything if a username doesn't exist
+- `PUT /me/senscritique` with `{ usernames }` links SensCritique accounts. It checks that new usernames exist (and fails without linking anything otherwise), answers `202`, then imports the new accounts in the background, which takes a few seconds
 - `GET /watchers` lists everyone whose watched movies can be hidden: app users (`user:<name>`) and linked SensCritique accounts (`senscritique:<username>`)
 - `GET /movies?hideWatchedWithin=<days|all>&watchedBy=<watcher ids>` hides movies watched within the last days, or ever with `all`, by the given watchers (comma separated, everyone by default), so people sorting together don't see what one of them just saw
 
@@ -33,7 +33,8 @@ A seen movie is dated, in order of preference, by:
 
 1. the "vu le" date its user filled in (`dateDone`), rarely set
 2. the date of its latest rating in the user's public activity feed (`Feed` query, by user id). This is the rating date, which can be later than the viewing. The feed misses some movies, about a third for the account tested
-3. otherwise, on the first import, no date: the movie counts as seen long ago, so only `hideWatchedWithin=all` hides it
-4. otherwise, on later syncs, the sync day for a movie newly seen since the last sync, or the date already known
+3. on later syncs, the sync day for a movie newly seen since the last sync
+4. the date already known
+5. the movie's release date (original, else French, else January 1st of its production year), assuming people saw it when it came out. A date set by hand in the app is stored on the user and still counts
 
 Every `SC_SYNC_INTERVAL` (one day by default) each account is synced again. These are undocumented SensCritique APIs, so they can change without notice.

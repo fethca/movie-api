@@ -1,3 +1,4 @@
+import { mockAction } from '@fethcat/logger'
 import { Request } from 'express'
 import {
   getMe,
@@ -9,7 +10,7 @@ import {
 } from '../../../src/controllers/users.js'
 import { SensCritiqueAccount } from '../../../src/models/senscritique.js'
 import { User } from '../../../src/models/user.js'
-import { syncSensCritique } from '../../../src/services/senscritique.js'
+import { checkSensCritiqueUser, syncSensCritique } from '../../../src/services/senscritique.js'
 import { getWatchers as watchers } from '../../../src/services/watched.js'
 import { mockReqRes } from '../../mock.js'
 
@@ -94,15 +95,18 @@ describe('updateSensCritique', () => {
     vi.spyOn(User, 'distinct').mockResolvedValue(['aaduduv', 'zoe'] as never)
     vi.spyOn(User, 'updateOne').mockResolvedValue({} as never)
     vi.spyOn(SensCritiqueAccount, 'deleteMany').mockResolvedValue({} as never)
+    vi.spyOn(SensCritiqueAccount, 'insertMany').mockResolvedValue([] as never)
   })
 
-  it('should import only the accounts not known yet and link them to the user', async () => {
+  it('should link the accounts and answer before importing the new ones', async () => {
     const { req, res } = request({ body: { usernames: ['aaduduv', 'zoe'] } })
     await updateSensCritique(req, res)
+    expect(checkSensCritiqueUser).toHaveBeenCalledWith('zoe')
+    expect(User.updateOne).toHaveBeenCalledWith({ name: 'jay' }, { senscritique: ['aaduduv', 'zoe'] }, { upsert: true })
+    expect(SensCritiqueAccount.insertMany).toHaveBeenCalledWith([{ username: 'zoe' }])
+    expect(res.sendStatus).toHaveBeenCalledWith(202)
     expect(syncSensCritique).toHaveBeenCalledTimes(1)
     expect(syncSensCritique).toHaveBeenCalledWith('zoe')
-    expect(User.updateOne).toHaveBeenCalledWith({ name: 'jay' }, { senscritique: ['aaduduv', 'zoe'] }, { upsert: true })
-    expect(res.sendStatus).toHaveBeenCalledWith(200)
   })
 
   it('should drop the accounts nobody links anymore', async () => {
@@ -111,13 +115,21 @@ describe('updateSensCritique', () => {
     expect(SensCritiqueAccount.deleteMany).toHaveBeenCalledWith({ username: { $nin: ['aaduduv', 'zoe'] } })
   })
 
-  it('should not link an account that failed to import', async () => {
-    vi.mocked(syncSensCritique).mockRejectedValue(new Error('Unknown SensCritique user zoe'))
+  it('should not link an unknown account', async () => {
+    vi.mocked(checkSensCritiqueUser).mockRejectedValue(new Error('Unknown SensCritique user zoe'))
     const { req, res } = request({ body: { usernames: ['zoe'] } })
     res.status = vi.fn().mockReturnValue({ send: vi.fn() })
     await updateSensCritique(req, res)
     expect(User.updateOne).not.toHaveBeenCalled()
     expect(res.status).toHaveBeenCalledWith(500)
+  })
+
+  it('should log a failed import', async () => {
+    vi.mocked(syncSensCritique).mockRejectedValue(new Error('500'))
+    const { req, res } = request({ body: { usernames: ['zoe'] } })
+    const { failure } = mockAction(req.logger)
+    await updateSensCritique(req, res)
+    await vi.waitFor(() => expect(failure).toHaveBeenCalledWith(new Error('500')))
   })
 })
 
