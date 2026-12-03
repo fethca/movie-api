@@ -1,5 +1,6 @@
 import { Request } from 'express'
 import { user } from '../../../src/middlewares/user.js'
+import { settings } from '../../../src/settings.js'
 import { mockReqRes } from '../../mock.js'
 
 function request(name?: string) {
@@ -14,6 +15,14 @@ describe('user', () => {
     user(req, res, next)
     expect(req.header).toHaveBeenCalledWith('Remote-User')
     expect(req.user).toBe('jay')
+    expect(next).toHaveBeenCalled()
+  })
+
+  it('should fall back to the dev user when no user is forwarded', () => {
+    vi.spyOn(settings.auth, 'devUser', 'get').mockReturnValue('local')
+    const { req, res, next } = request()
+    user(req, res, next)
+    expect(req.user).toBe('local')
     expect(next).toHaveBeenCalled()
   })
 

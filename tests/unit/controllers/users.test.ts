@@ -58,6 +58,16 @@ describe('watched', () => {
     )
   })
 
+  it('should mark a movie as watched at the given date', async () => {
+    const { req, res } = request({ params: { id: '42' }, body: { date: '2018-06-01' } })
+    await markWatched(req, res)
+    expect(User.updateOne).toHaveBeenCalledWith(
+      { name: 'jay' },
+      { $set: { 'watched.42': new Date('2018-06-01') } },
+      { upsert: true },
+    )
+  })
+
   it('should unmark a watched movie', async () => {
     const { req, res } = request({ params: { id: '42' } })
     await unmarkWatched(req, res)
