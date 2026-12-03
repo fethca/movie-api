@@ -86,6 +86,13 @@ describe('getMovies', () => {
     expect(getWatchedIds).toHaveBeenCalledWith('all', undefined)
   })
 
+  it('should count everyone when no watcher is chosen', async () => {
+    vi.mocked(getWatchedIds).mockResolvedValue([])
+    const { req, res } = mockReqRes({ query: { hideWatchedWithin: '365', watchedBy: '' } } as unknown as Request)
+    await getMovies(req, res)
+    expect(getWatchedIds).toHaveBeenCalledWith(365, undefined)
+  })
+
   const sourceQuery = { genres: 'Action', rating: '7,10', ratingOrder: 'gte,lte' }
 
   it('should filter genres and rating on senscritique data by default', async () => {

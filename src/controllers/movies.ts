@@ -98,7 +98,9 @@ export async function getMovies(req: Request, res: Response) {
     } = schemas.getMovies.parse(req.query)
 
     const formattedDates = formatDates(dateRelease, dateReleaseOrder)
-    const watched = hideWatchedWithin ? await getWatchedIds(hideWatchedWithin, watchedBy?.split(',')) : []
+    const watched = hideWatchedWithin
+      ? await getWatchedIds(hideWatchedWithin, watchedBy ? watchedBy.split(',') : undefined)
+      : []
     const filters = {
       ..._in('senscritique.directors', directors),
       ..._in('senscritique.actors.actor', actors),
