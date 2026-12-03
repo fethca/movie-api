@@ -2,6 +2,8 @@
 
 movie-api has no login of its own. The reverse proxy authenticates people and forwards the username in a header (`USER_HEADER`, `Remote-User` by default). This is the de facto forward-auth header (Tinyauth, Authelia); set `USER_HEADER` for others such as Authentik (`X-authentik-username`).
 
+For local development without a proxy, set `DEV_USER` in `.env`: it is used when the header is missing. Never set it on a deployed instance.
+
 The header is trusted as is, so movie-api must only be reachable through that proxy, and the proxy must overwrite the header on every request.
 
 ## Data

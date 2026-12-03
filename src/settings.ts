@@ -21,6 +21,7 @@ const env = validateEnv({
   RADARR_CONFIG_REFRESH_INTERVAL: num({ default: 900000 }),
   PAGE_SIZE: num({ default: 500 }),
   USER_HEADER: str({ default: 'Remote-User' }),
+  DEV_USER: str({ default: '' }),
 })
 
 const instanceId = randomBytes(16).toString('hex')
@@ -64,6 +65,7 @@ export const settings = {
   },
   auth: {
     userHeader: env.USER_HEADER,
+    devUser: env.DEV_USER,
   },
 }
 
