@@ -124,6 +124,16 @@ describe('getMovies', () => {
       edition: { $ne: true },
     })
   })
+
+  it('should filter rating on letterboxd data when letterboxd is its source', async () => {
+    const query = { rating: '7,10', ratingOrder: 'gte,lte', ratingSource: 'letterboxd' }
+    const { req, res } = mockReqRes({ query } as unknown as Request)
+    await getMovies(req, res)
+    expect(Movie.find).toHaveBeenCalledWith({
+      'letterboxd.value': { $gte: 7, $lte: 10 },
+      edition: { $ne: true },
+    })
+  })
 })
 
 describe('updateMovie', () => {
