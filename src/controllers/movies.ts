@@ -9,6 +9,12 @@ import { actorList, directorList, pollList } from '../services.js'
 import { getWatchedIds } from '../services/watched.js'
 import { booleanSchema, paginationSchema } from '../types.js'
 
+const ratingFields = {
+  senscritique: 'senscritique.rating',
+  tmdb: 'tmdb.ratings.tmdb.value',
+  letterboxd: 'letterboxd.value',
+}
+
 const schemas = {
   getMovies: z
     .object({
@@ -36,7 +42,7 @@ const schemas = {
       ratingCount: z.string().optional(),
       ratingCountOrder: z.enum(['gte', 'lte', 'gte,lte']).optional(),
       ratingOrder: z.enum(['gte', 'lte', 'gte,lte']).optional(),
-      ratingSource: z.enum(['senscritique', 'tmdb']).optional(),
+      ratingSource: z.enum(['senscritique', 'tmdb', 'letterboxd']).default('senscritique'),
       released: booleanSchema,
       sortOrder: z.enum(['asc', 'desc']).default('desc'),
       sortValue: z.string().default('tmdb.popularity'),
@@ -109,7 +115,7 @@ export async function getMovies(req: Request, res: Response) {
       ..._in('tmdb.originalLanguage.name', languages),
       ..._in(genresSource === 'tmdb' ? 'tmdb.genres' : 'senscritique.genresInfos', genres),
       ..._compare('senscritique.dateRelease', formattedDates, dateReleaseOrder),
-      ..._compare(ratingSource === 'tmdb' ? 'tmdb.ratings.tmdb.value' : 'senscritique.rating', rating, ratingOrder),
+      ..._compare(ratingFields[ratingSource], rating, ratingOrder),
       ..._compare('senscritique.stats.ratingCount', ratingCount, ratingCountOrder),
       ..._compare('popularity', popularity, popularityOrder),
       ..._compare('senscritique.duration', duration, durationOrder),
