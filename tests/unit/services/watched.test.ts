@@ -28,7 +28,6 @@ describe('watched', () => {
       { username: 'aaduduv', watched: { 1: new Date('2026-10-01'), 4: null, 5: new Date('2026-10-01') } },
     ]
     vi.spyOn(User, 'find').mockReturnValue({ lean: vi.fn().mockResolvedValue(users) } as never)
-    vi.spyOn(User, 'distinct').mockResolvedValue(['jay', 'zoe'] as never)
     vi.spyOn(SCAccountModel, 'find').mockReturnValue({ lean: vi.fn().mockResolvedValue(accounts) } as never)
   })
 
@@ -36,8 +35,11 @@ describe('watched', () => {
     vi.useRealTimers()
   })
 
-  it('should list the app users as watchers', async () => {
-    expect(await getWatchers()).toEqual(['jay', 'zoe'])
+  it('should list the app users with their linked accounts as watchers', async () => {
+    expect(await getWatchers()).toEqual([
+      { name: 'jay', accounts: ['aaduduv'] },
+      { name: 'zoe', accounts: [] },
+    ])
   })
 
   it("should merge each user's linked accounts under their own dates", async () => {
@@ -55,5 +57,11 @@ describe('watched', () => {
 
   it('should hide every watched movie, undated included', async () => {
     expect(await getWatchedIds('all')).toEqual([1, 2, 4, 5, 3])
+  })
+
+  it("should hide only a linked account's movies when only that account is chosen", async () => {
+    expect(await getWatchedIds('all', ['sc:aaduduv'])).toEqual([1, 4, 5])
+    expect(User.find).not.toHaveBeenCalled()
+    expect(SCAccountModel.find).toHaveBeenCalledWith({ username: { $in: ['aaduduv'] } }, { username: 1, watched: 1 })
   })
 })
