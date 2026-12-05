@@ -1,18 +1,18 @@
-import { Watched, SCAccountModel } from '@fethcat/shared/sc'
+import { SCAccountModel } from '@fethcat/shared/sc'
 import { User } from '../../../src/models/user.js'
 import { getUsersWatched, getWatchedIds, getWatchers, mergeWatched } from '../../../src/services/watched.js'
 
 describe('mergeWatched', () => {
-  it('should prefer the date set in the app, else the newest imported date', () => {
+  it('should prefer the date set in the app, else the latest account watch with its username', () => {
     const own = { 1: new Date('2019-01-01') }
-    const imported: Watched[] = [
-      { 1: new Date('2016-01-01'), 2: new Date('2020-01-01'), 3: null },
-      { 2: new Date('2022-01-01'), 3: new Date('2010-01-01') },
+    const accounts = [
+      { username: 'aaduduv', watched: { 1: new Date('2016-01-01'), 2: new Date('2017-01-01'), 3: null } },
+      { username: 'JayBonneau', watched: { 2: new Date('2023-01-01'), 3: new Date('2010-01-01') } },
     ]
-    expect(mergeWatched(own, imported)).toEqual({
-      1: new Date('2019-01-01'),
-      2: new Date('2022-01-01'),
-      3: new Date('2010-01-01'),
+    expect(mergeWatched(own, accounts)).toEqual({
+      1: { date: new Date('2019-01-01') },
+      2: { date: new Date('2023-01-01'), by: 'JayBonneau' },
+      3: { date: new Date('2010-01-01'), by: 'JayBonneau' },
     })
   })
 })
@@ -45,7 +45,12 @@ describe('watched', () => {
   it("should merge each user's linked accounts under their own dates", async () => {
     expect(await getUsersWatched(['jay'])).toContainEqual({
       name: 'jay',
-      watched: { 1: new Date('2019-01-01'), 2: new Date('2026-11-30'), 4: null, 5: new Date('2026-10-01') },
+      watched: {
+        1: { date: new Date('2019-01-01') },
+        2: { date: new Date('2026-11-30') },
+        4: { date: null, by: 'aaduduv' },
+        5: { date: new Date('2026-10-01'), by: 'aaduduv' },
+      },
     })
     expect(User.find).toHaveBeenCalledWith({ name: { $in: ['jay'] } }, { name: 1, watched: 1, senscritique: 1 })
     expect(SCAccountModel.find).toHaveBeenCalledWith({ username: { $in: ['aaduduv'] } }, { username: 1, watched: 1 })

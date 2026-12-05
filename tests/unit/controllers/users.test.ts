@@ -42,12 +42,13 @@ describe('getMe', () => {
   })
 
   it('should return the watched movies merged with the linked accounts', async () => {
+    const watched = { 1: { date: new Date('2016-01-01'), by: 'aaduduv' } }
     vi.spyOn(User, 'findOneAndUpdate').mockResolvedValue({ name: 'jay', watched: {} })
-    vi.mocked(getUsersWatched).mockResolvedValue([{ name: 'jay', watched: { 1: new Date('2016-01-01') } }])
+    vi.mocked(getUsersWatched).mockResolvedValue([{ name: 'jay', watched }])
     const { req, res } = request({})
     await getMe(req, res)
     expect(getUsersWatched).toHaveBeenCalledWith(['jay'])
-    expect(res.json).toHaveBeenCalledWith({ user: { name: 'jay', watched: { 1: new Date('2016-01-01') } } })
+    expect(res.json).toHaveBeenCalledWith({ user: { name: 'jay', watched } })
   })
 })
 
