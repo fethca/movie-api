@@ -6,8 +6,8 @@ import Fuse from 'fuse.js'
 import { z } from 'zod'
 import { _compare, _exists, _in, _is, formatDates, formatSort } from '../helpers/mongo.js'
 import { actorList, directorList, pollList } from '../services.js'
-import { getWatchedIds } from '../services/watched.js'
-import { booleanSchema, paginationSchema } from '../types.js'
+import { getWatchedFilter } from '../services/watched.js'
+import { booleanSchema, paginationSchema, watchedSchema } from '../types.js'
 
 const ratingFields = {
   senscritique: 'senscritique.rating',
@@ -29,7 +29,6 @@ const schemas = {
       genres: z.string().optional(),
       languages: z.string().optional(),
       genresSource: z.enum(['senscritique', 'tmdb']).optional(),
-      hideWatchedWithin: z.union([z.literal('all'), z.coerce.number()]).optional(),
       opsLastUpdate: z.string().optional(),
       opsLastUpdateOrder: z.enum(['gte', 'lte']).optional(),
       pageSize: z.string().optional(),
@@ -47,6 +46,7 @@ const schemas = {
       sortOrder: z.enum(['asc', 'desc']).default('desc'),
       sortValue: z.string().default('tmdb.popularity'),
       unfound: booleanSchema,
+      watched: watchedSchema,
       watchedBy: z.string().optional(),
     })
     .merge(paginationSchema),
@@ -80,7 +80,6 @@ export async function getMovies(req: Request, res: Response) {
       durationOrder,
       genres,
       genresSource,
-      hideWatchedWithin,
       languages,
       opsLastUpdate,
       opsLastUpdateOrder,
@@ -100,12 +99,13 @@ export async function getMovies(req: Request, res: Response) {
       sortOrder,
       sortValue,
       unfound,
+      watched,
       watchedBy,
     } = schemas.getMovies.parse(req.query)
 
     const formattedDates = formatDates(dateRelease, dateReleaseOrder)
     const watchers = watchedBy?.split(',').filter(Boolean)
-    const watched = hideWatchedWithin ? await getWatchedIds(hideWatchedWithin, watchers) : []
+    const watchedFilter = watched ? await getWatchedFilter(watched, watchers) : {}
     const filters = {
       ..._in('senscritique.directors', directors),
       ..._in('senscritique.actors.actor', actors),
@@ -123,7 +123,7 @@ export async function getMovies(req: Request, res: Response) {
       ..._exists('providers.0', providers),
       ..._is('released', released),
       ..._is('opsDatas.unfound', unfound),
-      ...(watched.length && { id: { $nin: watched } }),
+      ...watchedFilter,
       edition: { $ne: true },
     }
 

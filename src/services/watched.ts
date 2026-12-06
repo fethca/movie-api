@@ -1,5 +1,6 @@
 import { SCAccountModel, Watched } from '@fethcat/shared/sc'
 import { User } from '../models/user.js'
+import { WatchedFilter } from '../types.js'
 
 type Watch = { date: Date | null; by?: string }
 type Watches = Record<string, Watch>
@@ -72,4 +73,15 @@ export async function getWatchedIds(within: number | 'all', watchers: string[] =
     .map(([id]) => Number(id))
 
   return [...new Set(ids)]
+}
+
+export async function getWatchedFilter([mode, days]: WatchedFilter, watchers?: string[]) {
+  const recent = await getWatchedIds(days, watchers)
+  if (mode === 'hide') return { id: { $nin: recent } }
+
+  const recentIds = new Set(recent)
+  const all = await getWatchedIds('all', watchers)
+  const old = all.filter((id) => !recentIds.has(id))
+
+  return { id: { $in: old } }
 }

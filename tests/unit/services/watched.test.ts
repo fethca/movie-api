@@ -1,6 +1,12 @@
 import { SCAccountModel } from '@fethcat/shared/sc'
 import { User } from '../../../src/models/user.js'
-import { getUsersWatched, getWatchedIds, getWatchers, mergeWatched } from '../../../src/services/watched.js'
+import {
+  getUsersWatched,
+  getWatchedFilter,
+  getWatchedIds,
+  getWatchers,
+  mergeWatched,
+} from '../../../src/services/watched.js'
 
 describe('mergeWatched', () => {
   it('should prefer the date set in the app, else the latest account watch with its username', () => {
@@ -68,5 +74,16 @@ describe('watched', () => {
     expect(await getWatchedIds('all', ['sc:aaduduv'])).toEqual([1, 4, 5])
     expect(User.find).not.toHaveBeenCalled()
     expect(SCAccountModel.find).toHaveBeenCalledWith({ username: { $in: ['aaduduv'] } }, { username: 1, watched: 1 })
+  })
+  it('should exclude movies watched within the given days', async () => {
+    expect(await getWatchedFilter(['hide', 90])).toEqual({ id: { $nin: [2, 5, 3] } })
+  })
+
+  it('should keep only movies last watched before the given days, undated included', async () => {
+    expect(await getWatchedFilter(['before', 90])).toEqual({ id: { $in: [1, 4] } })
+  })
+
+  it('should judge a chosen account on its own dates', async () => {
+    expect(await getWatchedFilter(['before', 365], ['sc:aaduduv'])).toEqual({ id: { $in: [4] } })
   })
 })
