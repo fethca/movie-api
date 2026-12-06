@@ -8,6 +8,14 @@ export const booleanSchema = z
   .pipe(z.boolean())
   .optional()
 
+const watchedDays = z.union([z.literal('all'), z.coerce.number()])
+
+export const watchedSchema = z
+  .preprocess((value) => String(value).split(':'), z.tuple([z.enum(['hide', 'before']), watchedDays]))
+  .optional()
+
+export type WatchedFilter = NonNullable<z.infer<typeof watchedSchema>>
+
 const { pagination } = settings
 
 export const paginationSchema = z.object({

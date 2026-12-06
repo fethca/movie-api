@@ -1,7 +1,7 @@
 import { Movie } from '@fethcat/shared/mongo'
 import { Request } from 'express'
 import { getLanguages, getMovies, getVersions, updateMovie } from '../../../src/controllers/movies.js'
-import { getWatchedIds } from '../../../src/services/watched.js'
+import { getWatchedFilter } from '../../../src/services/watched.js'
 import { mockReqRes } from '../../mock.js'
 
 vi.mock('../../../src/services/watched.js')
@@ -71,26 +71,32 @@ describe('getMovies', () => {
   })
 
   it('should hide movies watched within the given days by the chosen watchers', async () => {
-    vi.mocked(getWatchedIds).mockResolvedValue([7])
-    const query = { hideWatchedWithin: '90', watchedBy: 'jay,zoe' }
+    vi.mocked(getWatchedFilter).mockResolvedValue({ id: { $nin: [7] } })
+    const query = { watched: 'hide:90', watchedBy: 'jay,zoe' }
     const { req, res } = mockReqRes({ query } as unknown as Request)
     await getMovies(req, res)
-    expect(getWatchedIds).toHaveBeenCalledWith(90, ['jay', 'zoe'])
+    expect(getWatchedFilter).toHaveBeenCalledWith(['hide', 90], ['jay', 'zoe'])
     expect(Movie.find).toHaveBeenCalledWith({ id: { $nin: [7] }, edition: { $ne: true } })
   })
 
   it('should hide every watched movie', async () => {
-    vi.mocked(getWatchedIds).mockResolvedValue([7])
-    const { req, res } = mockReqRes({ query: { hideWatchedWithin: 'all' } } as unknown as Request)
+    const { req, res } = mockReqRes({ query: { watched: 'hide:all' } } as unknown as Request)
     await getMovies(req, res)
-    expect(getWatchedIds).toHaveBeenCalledWith('all', undefined)
+    expect(getWatchedFilter).toHaveBeenCalledWith(['hide', 'all'], undefined)
   })
 
-  it('should count everyone when no watcher is chosen', async () => {
-    vi.mocked(getWatchedIds).mockResolvedValue([])
-    const { req, res } = mockReqRes({ query: { hideWatchedWithin: '365', watchedBy: '' } } as unknown as Request)
+  it('should only show movies watched before the given days', async () => {
+    vi.mocked(getWatchedFilter).mockResolvedValue({ id: { $in: [7] } })
+    const { req, res } = mockReqRes({ query: { watched: 'before:365', watchedBy: '' } } as unknown as Request)
     await getMovies(req, res)
-    expect(getWatchedIds).toHaveBeenCalledWith(365, [])
+    expect(getWatchedFilter).toHaveBeenCalledWith(['before', 365], [])
+    expect(Movie.find).toHaveBeenCalledWith({ id: { $in: [7] }, edition: { $ne: true } })
+  })
+
+  it('should not filter on watched movies by default', async () => {
+    const { req, res } = mockReqRes({ query: {} } as unknown as Request)
+    await getMovies(req, res)
+    expect(getWatchedFilter).not.toHaveBeenCalled()
   })
 
   const sourceQuery = { genres: 'Action', rating: '7,10', ratingOrder: 'gte,lte' }
