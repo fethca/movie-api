@@ -32,7 +32,7 @@
     "@fethcat/validator": "^0.0.6",
     "axios": "^1.21.1",
     "cors": "^2.8.6",
-    "domutils": "^3.2.2",
+    "domutils": "^4.0.0",
     "dotenv": "^16.6.1",
     "envalid": "^8.2.0",
     "express": "^4.22.3",
